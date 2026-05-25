@@ -18,5 +18,13 @@
   "bugs": {
     "url": "https://bitbucket.org/appveen/upp-node-lib/issues"
   },
-  "homepage": "https://bitbucket.org/appveen/upp-node-lib#readme"
+  "homepage": "https://bitbucket.org/appveen/upp-node-lib#readme",
+  "peerDependencies": {
+    "mongodb": ">=4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "mongodb": {
+      "optional": true
+    }
+  }
 }

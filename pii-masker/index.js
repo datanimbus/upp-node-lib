@@ -1,0 +1,76 @@
+'use strict';
+
+const state = require('./src/state');
+const { loadFromMongo } = require('./src/dictionary');
+const { masker } = require('./src/wrap');
+
+/**
+ * Initialize the PII masker.
+ *
+ * Loads the masking dictionary from MongoDB. Must be called before `masker()`
+ * has any effect (it is a no-op when `enabled` is false).
+ *
+ * @param {object}  options
+ * @param {string}  options.url         MongoDB connection string. Required.
+ * @param {string}  options.collection  Collection holding the dictionary doc. Required.
+ * @param {string}  options.id          `_id` of the dictionary doc. Required.
+ * @param {boolean} [options.enabled]   Master switch. Default false.
+ * @param {string}  [options.maskChar]  Character used for run masking. Default 'X'.
+ * @param {number}  [options.maxDepth]  Max recursion depth. Default 8.
+ *
+ * @returns {Promise<object>} Snapshot of loaded dictionary metadata.
+ */
+async function init(options) {
+	if (!options || typeof options !== 'object') {
+		throw new Error('[pii-masker] init: options object is required');
+	}
+
+	state.config.enabled  = options.enabled === true;
+	state.config.maskChar = options.maskChar || 'X';
+	state.config.maxDepth = typeof options.maxDepth === 'number' ? options.maxDepth : 8;
+	state.loadErrors = [];
+
+	if (!state.config.enabled) {
+		console.warn('[pii-masker] enabled=false — masking inactive.');
+		return snapshot();
+	}
+
+	let parsed;
+	try {
+		parsed = await loadFromMongo({
+			url:        options.url,
+			collection: options.collection,
+			id:         options.id
+		});
+	} catch (error) {
+		console.error('[pii-masker]', error.message);
+		state.loadErrors.push('connect: ' + error.message);
+		throw error;
+	}
+
+	state.fieldDict = parsed.fields;
+	state.patterns  = parsed.patterns;
+	state.safeKeys  = parsed.allow;
+	state.loadedAt  = new Date();
+	state.loadErrors = parsed.errors || [];
+
+	console.warn(
+		`[pii-masker] dictionary loaded from ${options.collection}.${options.id}: ` +
+		`${Object.keys(state.fieldDict).length} fields, ${state.patterns.length} patterns, ${state.safeKeys.size} safe keys, ` +
+		`errors: ${state.loadErrors.length}`
+	);
+	return snapshot();
+}
+
+function snapshot() {
+	return {
+		enabled:            state.config.enabled,
+		fieldCount:         Object.keys(state.fieldDict).length,
+		patternCount:       state.patterns.length,
+		safeKeyCount:       state.safeKeys.size,
+		dictionaryLoadedAt: state.loadedAt,
+		loadErrors:         state.loadErrors.slice()
+	};
+}
+
+module.exports = { init, masker };
