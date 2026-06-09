@@ -1,7 +1,7 @@
 'use strict';
 
 const state = require('./src/state');
-const { loadFromMongo } = require('./src/dictionary');
+const { loadFromMongo, loadFromApi } = require('./src/dictionary');
 const { masker } = require('./src/wrap');
 
 /**
@@ -62,6 +62,66 @@ async function init(options) {
 	return snapshot();
 }
 
+/**
+ * Initialize the PII masker from an HTTP API.
+ *
+ * Same semantics as `init()`, but the dictionary is fetched over HTTP from
+ * an endpoint that returns the same `{_id, enumItems[]}` shape as the
+ * Mongo `mdm.enums` doc (e.g. mdm's `GET /api/v1/enums/PII_Data`). Avoids
+ * giving the host service a direct Mongo connection just for masking.
+ *
+ * @param {object}  options
+ * @param {string}  options.apiUrl     Full URL that GETs the enums doc. Required.
+ * @param {object}  [options.headers]  Optional HTTP headers (e.g. Authorization).
+ * @param {number}  [options.timeoutMs] Request timeout. Default 10000.
+ * @param {boolean} [options.enabled]  Master switch. Default false.
+ * @param {string}  [options.maskChar] Character used for run masking. Default 'X'.
+ * @param {number}  [options.maxDepth] Max recursion depth. Default 8.
+ *
+ * @returns {Promise<object>} Snapshot of loaded dictionary metadata.
+ */
+async function initFromApi(options) {
+	if (!options || typeof options !== 'object') {
+		throw new Error('[pii-masker] initFromApi: options object is required');
+	}
+
+	state.config.enabled  = options.enabled === true;
+	state.config.maskChar = options.maskChar || 'X';
+	state.config.maxDepth = typeof options.maxDepth === 'number' ? options.maxDepth : 8;
+	state.loadErrors = [];
+
+	if (!state.config.enabled) {
+		console.warn('[pii-masker] enabled=false — masking inactive.');
+		return snapshot();
+	}
+
+	let parsed;
+	try {
+		parsed = await loadFromApi({
+			apiUrl:    options.apiUrl,
+			headers:   options.headers,
+			timeoutMs: options.timeoutMs
+		});
+	} catch (error) {
+		console.error('[pii-masker]', error.message);
+		state.loadErrors.push('fetch: ' + error.message);
+		throw error;
+	}
+
+	state.fieldDict = parsed.fields;
+	state.patterns  = parsed.patterns;
+	state.safeKeys  = parsed.allow;
+	state.loadedAt  = new Date();
+	state.loadErrors = parsed.errors || [];
+
+	console.warn(
+		`[pii-masker] dictionary loaded from ${options.apiUrl}: ` +
+		`${Object.keys(state.fieldDict).length} fields, ${state.patterns.length} patterns, ${state.safeKeys.size} safe keys, ` +
+		`errors: ${state.loadErrors.length}`
+	);
+	return snapshot();
+}
+
 function snapshot() {
 	return {
 		enabled:            state.config.enabled,
@@ -73,4 +133,4 @@ function snapshot() {
 	};
 }
 
-module.exports = { init, masker };
+module.exports = { init, initFromApi, masker };

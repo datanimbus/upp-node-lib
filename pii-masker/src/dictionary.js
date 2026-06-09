@@ -1,5 +1,8 @@
 'use strict';
 
+const http = require('http');
+const https = require('https');
+const { URL } = require('url');
 const { normalizeKey } = require('./mask');
 
 async function connectMongo(url) {
@@ -90,4 +93,43 @@ async function loadFromMongo({ url, collection, id }) {
 	return parsed;
 }
 
-module.exports = { loadFromMongo };
+function fetchJson({ apiUrl, headers, timeoutMs }) {
+	return new Promise((resolve, reject) => {
+		let parsedUrl;
+		try {
+			parsedUrl = new URL(apiUrl);
+		} catch (error) {
+			return reject(new Error('invalid apiUrl: ' + error.message));
+		}
+		const transport = parsedUrl.protocol === 'https:' ? https : http;
+		const req = transport.request(parsedUrl, { method: 'GET', headers: headers || {} }, (res) => {
+			let body = '';
+			res.setEncoding('utf8');
+			res.on('data', (chunk) => { body += chunk; });
+			res.on('end', () => {
+				if (res.statusCode >= 200 && res.statusCode < 300) {
+					try { resolve(JSON.parse(body)); }
+					catch (error) { reject(new Error('invalid JSON: ' + error.message)); }
+				} else {
+					reject(new Error(`HTTP ${res.statusCode}: ${body.slice(0, 200)}`));
+				}
+			});
+		});
+		req.on('error', reject);
+		req.setTimeout(timeoutMs || 10000, () => { req.destroy(new Error('request timed out after ' + (timeoutMs || 10000) + 'ms')); });
+		req.end();
+	});
+}
+
+async function loadFromApi({ apiUrl, headers, timeoutMs }) {
+	if (!apiUrl) throw new Error('[pii-masker] initFromApi: `apiUrl` is required');
+
+	const doc = await fetchJson({ apiUrl, headers, timeoutMs });
+	if (!doc || !Array.isArray(doc.enumItems)) {
+		console.warn(`[pii-masker] ${apiUrl} returned no enumItems — masking dictionary will be empty.`);
+		return { fields: Object.create(null), patterns: [], allow: new Set(), errors: [] };
+	}
+	return parseEnumItems(doc.enumItems);
+}
+
+module.exports = { loadFromMongo, loadFromApi };
