@@ -20,7 +20,7 @@
   },
   "homepage": "https://bitbucket.org/appveen/upp-node-lib#readme",
   "peerDependencies": {
-    "mongodb": ">=4.0.0"
+    "mongodb": ">=3.6.0"
   },
   "peerDependenciesMeta": {
     "mongodb": {
