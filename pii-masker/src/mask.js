@@ -1,5 +1,6 @@
 'use strict';
 
+const util = require('util');
 const state = require('./state');
 
 function normalizeKey(key) {
@@ -63,6 +64,17 @@ function maskValueRecursive(inputValue, parentKey, depth, visited) {
 		if (visited.has(inputValue)) return '[CIRCULAR]';
 		visited.add(inputValue);
 		return inputValue.map((item) => maskValueRecursive(item, parentKey, depth + 1, visited));
+	}
+
+	// ObjectId, mongoose documents: mask their toJSON() form and keep it readable as text.
+	if (isPlainObject(inputValue) && inputValue.constructor !== Object && typeof inputValue.toJSON === 'function') {
+		if (visited.has(inputValue)) return '[CIRCULAR]';
+		visited.add(inputValue);
+		const maskedJson = maskValueRecursive(inputValue.toJSON(), parentKey, depth, visited);
+		if (maskedJson !== null && typeof maskedJson === 'object') {
+			Object.defineProperty(maskedJson, 'toString', { value: () => util.inspect(maskedJson, { breakLength: Infinity }) });
+		}
+		return maskedJson;
 	}
 
 	if (isPlainObject(inputValue)) {
@@ -155,7 +167,16 @@ function maskValue(inputValue) {
 		if (inputValue instanceof Error) {
 			const errorObject = { name: inputValue.name, message: inputValue.message, stack: inputValue.stack };
 			for (const fieldName of Object.keys(inputValue)) errorObject[fieldName] = inputValue[fieldName];
-			return maskValueRecursive(errorObject, null, 0, new WeakSet());
+			const maskedObject = maskValueRecursive(errorObject, null, 0, new WeakSet());
+			maskedObject.name = inputValue.name;
+			// Return an Error of the same class; toJSON() keeps the old JSON shape.
+			const maskedError = Object.create(Object.getPrototypeOf(inputValue));
+			for (const [fieldName, fieldValue] of Object.entries(maskedObject)) {
+				const enumerable = !['name', 'message', 'stack'].includes(fieldName);
+				Object.defineProperty(maskedError, fieldName, { value: fieldValue, enumerable, writable: true, configurable: true });
+			}
+			Object.defineProperty(maskedError, 'toJSON', { value: () => maskedObject });
+			return maskedError;
 		}
 		return maskValueRecursive(inputValue, null, 0, new WeakSet());
 	} catch (error) {
