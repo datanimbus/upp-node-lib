@@ -41,7 +41,7 @@ function parseEnumItems(enumItems) {
 				if (!enumItem.pattern) break;
 				patterns.push({
 					id:          enumItem.id || '(unnamed)',
-					regex:       new RegExp(enumItem.pattern, enumItem.flags || 'g'),
+					regex:       new RegExp(enumItem.pattern, (enumItem.flags || '').includes('g') ? enumItem.flags : (enumItem.flags || '') + 'g'),
 					start:       enumItem.start || 0,
 					end:         enumItem.end || 0,
 					mode:        enumItem.mode || null,

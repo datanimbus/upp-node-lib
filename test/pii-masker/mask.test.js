@@ -18,6 +18,7 @@ const dictionary = {
 		{ kind: 'field', fieldName: 'email', start: 1, end: 1 },
 		{ kind: 'field', fieldName: 'password', replaceWith: '[REDACTED]' },
 		{ kind: 'pattern', id: 'mobile', pattern: '\\b[6-9]\\d{9}\\b', flags: 'g', start: 2, end: 4, priority: 10 },
+		{ kind: 'pattern', id: 'pan', pattern: '\\b[a-z]{5}\\d{4}[a-z]\\b', flags: 'i', start: 2, end: 1 },
 		{ kind: 'allow', key: 'dealId' }
 	]
 };
@@ -145,6 +146,43 @@ test('Error inside an array is masked and stays an Error', () => {
 	const [masked] = maskValue([new Error(`failed ${MOBILE}`)]);
 	assert.ok(masked instanceof Error);
 	assert.strictEqual(`${masked}`, `Error: failed ${MASKED_MOBILE}`);
+});
+
+test('a pattern without the g flag still masks every match', () => {
+	assert.strictEqual(maskValue('pans ABCDE1234F and PQRST5678Z'), 'pans ABXXXXXXXF and PQXXXXXXXZ');
+});
+
+test('levels the logger has switched off are not masked', () => {
+	const calls = [];
+	const logger = {
+		isLevelEnabled: (level) => level !== 'debug',
+		debug: (...args) => calls.push(['debug', args]),
+		info: (...args) => calls.push(['info', args])
+	};
+	piiMasker.masker(logger);
+	const payload = { accountNumber: ACCOUNT };
+	logger.debug(payload);
+	logger.info(payload);
+	assert.strictEqual(calls[0][1][0], payload);
+	assert.deepStrictEqual(calls[1][1][0], { accountNumber: MASKED_ACCOUNT });
+});
+
+test('a failed or empty dictionary load turns masking off', async () => {
+	const apiUrl = `http://127.0.0.1:${server.address().port}/enums/PII_Data`;
+	const empty = http.createServer((req, res) => res.end(JSON.stringify({ _id: 'PII_Data', enumItems: [] })));
+	await new Promise((resolve) => empty.listen(0, '127.0.0.1', resolve));
+	try {
+		const snap = await piiMasker.initFromApi({ apiUrl: `http://127.0.0.1:${empty.address().port}/x`, enabled: true });
+		assert.strictEqual(snap.enabled, false);
+		await assert.rejects(piiMasker.initFromApi({ apiUrl: 'http://127.0.0.1:1/x', enabled: true, timeoutMs: 1000 }));
+		const logger = { info: () => {} };
+		assert.strictEqual(piiMasker.masker(logger).__piiWrapped, undefined);
+		const input = { accountNumber: ACCOUNT };
+		assert.strictEqual(maskValue(input), input);
+	} finally {
+		empty.close();
+		await piiMasker.initFromApi({ apiUrl, enabled: true, maskChar: 'X' });
+	}
 });
 
 test('disabled masker returns input untouched', async () => {

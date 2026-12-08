@@ -12,6 +12,10 @@ function masker(baseLogger) {
 		if (typeof baseLogger[levelName] === 'function') {
 			const originalLog = baseLogger[levelName].bind(baseLogger);
 			baseLogger[levelName] = function (...logArgs) {
+				// Skip masking for a level the logger will discard anyway.
+				if (typeof baseLogger.isLevelEnabled === 'function' && !baseLogger.isLevelEnabled(levelName)) {
+					return originalLog(...logArgs);
+				}
 				const maskedArgs = logArgs.map(maskValue);
 				return originalLog(...maskedArgs);
 			};

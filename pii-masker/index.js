@@ -43,8 +43,8 @@ async function init(options) {
 			id:         options.id
 		});
 	} catch (error) {
-		console.error('[pii-masker]', error.message);
 		state.loadErrors.push('connect: ' + error.message);
+		disable(error.message);
 		throw error;
 	}
 
@@ -53,6 +53,11 @@ async function init(options) {
 	state.safeKeys  = parsed.allow;
 	state.loadedAt  = new Date();
 	state.loadErrors = parsed.errors || [];
+
+	if (!Object.keys(state.fieldDict).length && !state.patterns.length) {
+		disable('dictionary is empty');
+		return snapshot();
+	}
 
 	console.warn(
 		`[pii-masker] dictionary loaded from ${options.collection}.${options.id}: ` +
@@ -103,8 +108,8 @@ async function initFromApi(options) {
 			timeoutMs: options.timeoutMs
 		});
 	} catch (error) {
-		console.error('[pii-masker]', error.message);
 		state.loadErrors.push('fetch: ' + error.message);
+		disable(error.message);
 		throw error;
 	}
 
@@ -114,12 +119,23 @@ async function initFromApi(options) {
 	state.loadedAt  = new Date();
 	state.loadErrors = parsed.errors || [];
 
+	if (!Object.keys(state.fieldDict).length && !state.patterns.length) {
+		disable('dictionary is empty');
+		return snapshot();
+	}
+
 	console.warn(
 		`[pii-masker] dictionary loaded from ${options.apiUrl}: ` +
 		`${Object.keys(state.fieldDict).length} fields, ${state.patterns.length} patterns, ${state.safeKeys.size} safe keys, ` +
 		`errors: ${state.loadErrors.length}`
 	);
 	return snapshot();
+}
+
+// A failed or empty load turns masking off, so the state says what is really happening.
+function disable(reason) {
+	state.config.enabled = false;
+	console.error(`[pii-masker] ERROR dictionary not loaded, masking is OFF: ${reason}`);
 }
 
 function snapshot() {
