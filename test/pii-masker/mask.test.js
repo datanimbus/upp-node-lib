@@ -141,6 +141,12 @@ test('Error subclasses keep their class', () => {
 	assert.strictEqual(`${masked}`, `TypeError: bad ${MASKED_MOBILE}`);
 });
 
+test('Error inside an array is masked and stays an Error', () => {
+	const [masked] = maskValue([new Error(`failed ${MOBILE}`)]);
+	assert.ok(masked instanceof Error);
+	assert.strictEqual(`${masked}`, `Error: failed ${MASKED_MOBILE}`);
+});
+
 test('disabled masker returns input untouched', async () => {
 	const input = { accountNumber: ACCOUNT };
 	await piiMasker.init({ enabled: false });

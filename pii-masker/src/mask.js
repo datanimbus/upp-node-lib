@@ -60,6 +60,23 @@ function maskValueRecursive(inputValue, parentKey, depth, visited) {
 	if (depth > state.config.maxDepth) return '[MAX_DEPTH]';
 	if (inputValue == null) return inputValue;
 
+	if (inputValue instanceof Error) {
+		if (visited.has(inputValue)) return '[CIRCULAR]';
+		visited.add(inputValue);
+		const errorObject = { name: inputValue.name, message: inputValue.message, stack: inputValue.stack };
+		for (const fieldName of Object.keys(inputValue)) errorObject[fieldName] = inputValue[fieldName];
+		const maskedObject = maskValueRecursive(errorObject, parentKey, depth, visited);
+		maskedObject.name = inputValue.name;
+		// Return an Error of the same class; toJSON() keeps the old JSON shape.
+		const maskedError = Object.create(Object.getPrototypeOf(inputValue));
+		for (const [fieldName, fieldValue] of Object.entries(maskedObject)) {
+			const enumerable = !['name', 'message', 'stack'].includes(fieldName);
+			Object.defineProperty(maskedError, fieldName, { value: fieldValue, enumerable, writable: true, configurable: true });
+		}
+		Object.defineProperty(maskedError, 'toJSON', { value: () => maskedObject });
+		return maskedError;
+	}
+
 	if (Array.isArray(inputValue)) {
 		if (visited.has(inputValue)) return '[CIRCULAR]';
 		visited.add(inputValue);
@@ -164,20 +181,6 @@ function layer2Mask(rawString, parentKey) {
 function maskValue(inputValue) {
 	if (!state.config.enabled) return inputValue;
 	try {
-		if (inputValue instanceof Error) {
-			const errorObject = { name: inputValue.name, message: inputValue.message, stack: inputValue.stack };
-			for (const fieldName of Object.keys(inputValue)) errorObject[fieldName] = inputValue[fieldName];
-			const maskedObject = maskValueRecursive(errorObject, null, 0, new WeakSet());
-			maskedObject.name = inputValue.name;
-			// Return an Error of the same class; toJSON() keeps the old JSON shape.
-			const maskedError = Object.create(Object.getPrototypeOf(inputValue));
-			for (const [fieldName, fieldValue] of Object.entries(maskedObject)) {
-				const enumerable = !['name', 'message', 'stack'].includes(fieldName);
-				Object.defineProperty(maskedError, fieldName, { value: fieldValue, enumerable, writable: true, configurable: true });
-			}
-			Object.defineProperty(maskedError, 'toJSON', { value: () => maskedObject });
-			return maskedError;
-		}
 		return maskValueRecursive(inputValue, null, 0, new WeakSet());
 	} catch (error) {
 		console.warn('[pii-masker] maskValue threw, replacing with sentinel:', error && error.message);
