@@ -1,6 +1,6 @@
 {
-  "name": "upp-node-lib",
-  "version": "1.0.1",
+  "name": "@datanimbus/upp-node-lib",
+  "version": "1.0.2",
   "description": "The Node Utils Library is a comprehensive collection of utility functions, common code snippets, and logging capabilities designed to streamline development processes and enhance code maintainability in Node.js applications. This library aims to reduce redundancy, enforce best practices, and provide a centralized location for reusable components and logging mechanisms.",
   "main": "index.js",
   "directories": {
@@ -12,14 +12,14 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://amitpadir@bitbucket.org/appveen/upp-node-lib.git"
+    "url": "git+https://github.com/datanimbus/upp-node-lib.git"
   },
   "author": "",
   "license": "ISC",
   "bugs": {
-    "url": "https://bitbucket.org/appveen/upp-node-lib/issues"
+    "url": "https://github.com/datanimbus/upp-node-lib/issues"
   },
-  "homepage": "https://bitbucket.org/appveen/upp-node-lib#readme",
+  "homepage": "https://github.com/datanimbus/upp-node-lib#readme",
   "peerDependencies": {
     "mongodb": ">=3.6.0"
   },
@@ -27,5 +27,14 @@
     "mongodb": {
       "optional": true
     }
+  },
+  "files": [
+    "index.js",
+    "log/",
+    "pii-masker/",
+    "README.md"
+  ],
+  "publishConfig": {
+    "access": "public"
   }
 }

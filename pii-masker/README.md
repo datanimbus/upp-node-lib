@@ -1,13 +1,13 @@
-# piiMasker (sub-module of @appveen/upp-node-lib)
+# piiMasker (sub-module of @datanimbus/upp-node-lib)
 
 PII log masker for Node services. Loads a masking dictionary from MongoDB and wraps logger methods so PII never reaches stdout.
 
-Exposed as the `piiMasker` key on the `@appveen/upp-node-lib` export.
+Exposed as the `piiMasker` key on the `@datanimbus/upp-node-lib` export.
 
 ## Install
 
 ```json
-"@appveen/upp-node-lib": "git+https://bitbucket.org/appveen/upp-node-lib.git#UPP-pii-masker"
+"@datanimbus/upp-node-lib": "1.0.2"
 ```
 
 `mongodb` is a peer dependency — host services already depend on it.
@@ -15,7 +15,7 @@ Exposed as the `piiMasker` key on the `@appveen/upp-node-lib` export.
 ## Usage
 
 ```js
-const { piiMasker } = require('@appveen/upp-node-lib');
+const { piiMasker } = require('@datanimbus/upp-node-lib');
 
 await piiMasker.init({
   url:        process.env.PII_MONGO_URL || process.env.MONGO_URL,
