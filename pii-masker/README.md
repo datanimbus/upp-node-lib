@@ -7,7 +7,7 @@ Exposed as the `piiMasker` key on the `@datanimbus/upp-node-lib` export.
 ## Install
 
 ```json
-"@datanimbus/upp-node-lib": "1.0.2"
+"@datanimbus/upp-node-lib": "1.9.0"
 ```
 
 `mongodb` is a peer dependency — host services already depend on it.

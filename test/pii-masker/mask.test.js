@@ -4,7 +4,6 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert');
 const http = require('http');
 const util = require('util');
-const mongoose = require('mongoose');
 
 const piiMasker = require('../../pii-masker');
 const { maskValue } = require('../../pii-masker/src/mask');
@@ -27,6 +26,20 @@ const ACCOUNT = 'AC99887766';
 const MASKED_ACCOUNT = 'ACXXXXXX66';
 const MOBILE = '9876543210';
 const MASKED_MOBILE = '98XXXX3210';
+
+// Stand-ins for a mongodb ObjectId and a mongoose document, so the tests need no database
+// driver: like the real ones, they are class instances that serialise through toJSON().
+class FakeObjectId {
+	constructor(hex) { this.hex = hex; }
+	toHexString() { return this.hex; }
+	toString() { return this.hex; }
+	toJSON() { return this.hex; }
+}
+
+class FakeDocument {
+	constructor(fields) { Object.defineProperty(this, '_doc', { value: { ...fields } }); }
+	toJSON() { return { ...this._doc }; }
+}
 
 let server;
 
@@ -101,14 +114,13 @@ test('masker() wraps level methods once and masks every argument', () => {
 // Class instances and errors. These printed as "[object Object]" or {} before the fix.
 
 test('ObjectId keeps its hex form', () => {
-	const id = new mongoose.Types.ObjectId('65a1b2c3d4e5f60718293a4b');
+	const id = new FakeObjectId('65a1b2c3d4e5f60718293a4b');
 	assert.strictEqual(`${maskValue(id)}`, '65a1b2c3d4e5f60718293a4b');
 	assert.strictEqual(JSON.stringify(maskValue({ _id: id })), '{"_id":"65a1b2c3d4e5f60718293a4b"}');
 });
 
 test('mongoose documents are masked through toJSON and stay readable', () => {
-	const Model = mongoose.models.PiiMaskTest || mongoose.model('PiiMaskTest', new mongoose.Schema({ name: String, accountNumber: String, dealId: String }));
-	const doc = new Model({ _id: new mongoose.Types.ObjectId('65a1b2c3d4e5f60718293a4b'), name: 'Test User', accountNumber: ACCOUNT, dealId: 'D-1' });
+	const doc = new FakeDocument({ _id: new FakeObjectId('65a1b2c3d4e5f60718293a4b'), name: 'Test User', accountNumber: ACCOUNT, dealId: 'D-1' });
 	const masked = maskValue(doc);
 	const expected = { name: 'TeXXXXXer', accountNumber: MASKED_ACCOUNT, dealId: 'D-1', _id: '65a1b2c3d4e5f60718293a4b' };
 	assert.deepStrictEqual(JSON.parse(JSON.stringify(masked)), expected);

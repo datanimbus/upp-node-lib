@@ -1,13 +1,13 @@
 {
   "name": "@datanimbus/upp-node-lib",
-  "version": "1.0.2",
+  "version": "1.9.0",
   "description": "The Node Utils Library is a comprehensive collection of utility functions, common code snippets, and logging capabilities designed to streamline development processes and enhance code maintainability in Node.js applications. This library aims to reduce redundancy, enforce best practices, and provide a centralized location for reusable components and logging mechanisms.",
   "main": "index.js",
   "directories": {
     "lib": "lib"
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test test/pii-masker/mask.test.js",
     "test:pii-masker": "node --test test/pii-masker/mask.test.js"
   },
   "repository": {
